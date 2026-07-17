@@ -27,7 +27,11 @@
             "editor.insertSpaces": true,
             "editor.tabSize": 4,
             "editor.autoIndent": "advanced"
-        }
+        },
+        "python.analysis.extraPaths": [
+            "/Users/guojiayuan/.kendryte/k230_canmv_stubs/60b6b51d0a97c143a757462360cd80a149d77747"
+        ],
+        "python.analysis.stubPath": "/Users/guojiayuan/.kendryte/k230_canmv_pylance/ddab7c2a98ea74c1/typings"
     },
     "extensions": {
         "recommendations": [
