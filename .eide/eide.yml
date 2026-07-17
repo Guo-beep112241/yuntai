@@ -8,6 +8,7 @@ srcDirs:
   - Core
   - Drivers
   - Middlewares
+  - User
 virtualFolder:
   name: <virtual_root>
   files: []
@@ -28,6 +29,8 @@ targets:
         - Middlewares/Third_Party/FreeRTOS/Source/include
         - Middlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM4F
         - Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2
+        - Drivers/STM32F4xx_HAL_Driver/Inc
+        - Drivers/STM32F4xx_HAL_Driver/Inc/Legacy
       libList: []
     excludeList: []
     settings:
