@@ -57,10 +57,30 @@ const osThreadAttr_t defaultTask_attributes = {
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
+void StartDefaultTask(void *argument)
+{
+  /* USER CODE BEGIN StartDefaultTask */
+  /* Infinite loop */
+  for(;;)
+  {
+    // 这里演示：每隔 10ms 控制一次电机
+    // 假设你有一个目标角度变量 target_yaw_pulse
+    
+    // 发送控制指令给电机 1 (Yaw)
+    // 参数：ID=1, 速度=1000, 加速度=50, 脉冲数=800
+    Motor_Set_Position(1, 1000, 50, 800);
+    
+    // 控制电机 2 (Pitch)
+    Motor_Set_Position(2, 1000, 50, 400);
 
+    // 必须有延时！否则任务会卡死系统，CAN总线也会爆满
+    osDelay(10); // 10ms 周期控制，适合机器人云台
+  }
+  /* USER CODE END StartDefaultTask */
+}
 /* USER CODE END FunctionPrototypes */
 
-void StartDefaultTask(void *argument);
+
 
 void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
 
@@ -128,16 +148,17 @@ void MX_FREERTOS_Init(void) {
   * @retval None
   */
 /* USER CODE END Header_StartDefaultTask */
-void StartDefaultTask(void *argument)
-{
+
+//void StartDefaultTask(void *argument)
+//{
   /* USER CODE BEGIN StartDefaultTask */
   /* Infinite loop */
-  for(;;)
-  {
-    osDelay(1);
-  }
+  //for(;;)
+  //{
+    //osDelay(1);
+  //}
   /* USER CODE END StartDefaultTask */
-}
+//}
 
 /* Private application code --------------------------------------------------*/
 /* USER CODE BEGIN Application */

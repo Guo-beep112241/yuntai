@@ -104,7 +104,17 @@ int main(void)
   MX_I2C3_Init();
   MX_TIM4_Init();
   /* USER CODE BEGIN 2 */
+  // 1. 启动 CAN1 
+  HAL_CAN_Start(&hcan1);
 
+  // 2. 开启 CAN 接收中断（如果你后续需要读取电机回传的角度/状态）
+  HAL_CAN_ActivateNotification(&hcan1, CAN_IT_RX_FIFO0_MSG_PENDING);
+
+  // 3. 给电机发送使能指令（假设 ID 1 为 Yaw，ID 2 为 Pitch）
+  // 注意：Motor_Enable 函数的定义需要放在 main.c 的 USER CODE 区域或者单独的 .c 文件里
+  Motor_Enable(1); 
+  HAL_Delay(5);    // 稍微延时，防止总线拥堵
+  Motor_Enable(2);
   /* USER CODE END 2 */
 
   /* Init scheduler */

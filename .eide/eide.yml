@@ -11,8 +11,7 @@ srcDirs:
   - User
 virtualFolder:
   name: <virtual_root>
-  files:
-    - path: startup_stm32f407xx.s
+  files: []
   folders: []
 dependenceList: []
 outDir: build
@@ -21,7 +20,9 @@ miscInfo:
 targets:
   Debug:
     cppPreprocessAttrs:
-      defineList: []
+      defineList:
+        - STM32F407xx
+        - USE_HAL_DRIVER
       incList:
         - build/Debug
         - Core/Inc
