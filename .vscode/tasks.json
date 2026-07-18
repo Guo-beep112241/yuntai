@@ -2,6 +2,20 @@
     "version": "2.0.0",
     "tasks": [
         {
+            "label": "Makefile Build",
+            "type": "shell",
+            "command": "make",
+            "args": [
+                "-j4",
+                "GCC_PATH=/Applications/ArmGNUToolchain/13.3.rel1/arm-none-eabi/bin"
+            ],
+            "group": "build",
+            "problemMatcher": [],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            }
+        },
+        {
             "label": "build",
             "type": "shell",
             "command": "${command:eide.project.build}",

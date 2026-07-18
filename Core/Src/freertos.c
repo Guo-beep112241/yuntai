@@ -25,7 +25,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include "motor_control.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -60,21 +60,22 @@ const osThreadAttr_t defaultTask_attributes = {
 void StartDefaultTask(void *argument)
 {
   /* USER CODE BEGIN StartDefaultTask */
+
+  // 使能两个电机（调度器已启动，可安全使用 osDelay）
+  Motor_Enable(1);  // ID=1: Yaw 电机
+  osDelay(5);       // 短暂延时，防止 CAN 总线拥堵
+  Motor_Enable(2);  // ID=2: Pitch 电机
+
   /* Infinite loop */
   for(;;)
   {
-    // 这里演示：每隔 10ms 控制一次电机
-    // 假设你有一个目标角度变量 target_yaw_pulse
-    
-    // 发送控制指令给电机 1 (Yaw)
-    // 参数：ID=1, 速度=1000, 加速度=50, 脉冲数=800
+    // 控制电机 1 (Yaw): 速度=1000RPM, 加速度=50, 脉冲=800
     Motor_Set_Position(1, 1000, 50, 800);
-    
-    // 控制电机 2 (Pitch)
+
+    // 控制电机 2 (Pitch): 速度=1000RPM, 加速度=50, 脉冲=400
     Motor_Set_Position(2, 1000, 50, 400);
 
-    // 必须有延时！否则任务会卡死系统，CAN总线也会爆满
-    osDelay(10); // 10ms 周期控制，适合机器人云台
+    osDelay(10);  // 10ms 控制周期
   }
   /* USER CODE END StartDefaultTask */
 }

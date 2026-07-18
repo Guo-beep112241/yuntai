@@ -33,6 +33,8 @@ targets:
         - Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2
         - Drivers/STM32F4xx_HAL_Driver/Inc
         - Drivers/STM32F4xx_HAL_Driver/Inc/Legacy
+        - User/can
+        - User/app
       libList: []
     excludeList: []
     settings:
