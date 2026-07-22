@@ -53,8 +53,6 @@ extern "C" {
 void Error_Handler(void);
 
 /* USER CODE BEGIN EFP */
-void Motor_Enable(uint8_t id);
-void Motor_Set_Position(uint8_t id, uint16_t speed, uint8_t acc, int32_t pulse);
 
 /* USER CODE END EFP */
 

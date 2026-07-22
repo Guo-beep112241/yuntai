@@ -39,6 +39,8 @@ static ZdtStepper_Handle s_pitch_motor;
 static uint8_t s_initialized;
 static uint8_t s_yaw_running;
 static uint8_t s_pitch_running;
+static volatile float s_yaw_speed_rpm;
+static volatile float s_pitch_speed_rpm;
 static gimbal_motor_feedback_t s_yaw_feedback;
 static gimbal_motor_feedback_t s_pitch_feedback;
 
@@ -235,6 +237,14 @@ static bool set_axis_speed(gimbal_motor_axis_t axis, float speed_rpm)
     }
 
     *running = 1U;
+
+    /* Store commanded speed for telemetry */
+    if (axis == GIMBAL_MOTOR_AXIS_YAW) {
+        s_yaw_speed_rpm = speed_rpm;
+    } else {
+        s_pitch_speed_rpm = speed_rpm;
+    }
+
     return true;
 }
 
@@ -310,6 +320,122 @@ bool GimbalMotor_EnableAll(void)
            enable_axis(GIMBAL_MOTOR_AXIS_PITCH, true);
 }
 
+bool GimbalMotor_EnableYaw(void)
+{
+    return enable_axis(GIMBAL_MOTOR_AXIS_YAW, true);
+}
+
+bool GimbalMotor_EnablePitch(void)
+{
+    return enable_axis(GIMBAL_MOTOR_AXIS_PITCH, true);
+}
+
+bool GimbalMotor_SetYawAngle(float angle_deg)
+{
+    ZdtStepper_Handle *motor = get_motor(GIMBAL_MOTOR_AXIS_YAW);
+    ZdtStepper_Direction direction;
+    float abs_angle;
+    uint32_t degrees_x10;
+    uint32_t pulses;
+
+    if ((s_initialized == 0U) || (motor == NULL))
+    {
+        return false;
+    }
+
+    abs_angle = (angle_deg >= 0.0f) ? angle_deg : -angle_deg;
+    direction = (angle_deg >= 0.0f) ? ZDT_STEPPER_DIR_CW : ZDT_STEPPER_DIR_CCW;
+
+    degrees_x10 = (uint32_t)(abs_angle * 10.0f + 0.5f);
+    pulses = ZdtStepper_DegreesX10ToPulses(ZDT_STEPPER_PROJECT_PULSES_PER_REV, degrees_x10);
+
+    if (ZdtStepper_SetPosition(motor,
+                                direction,
+                                GIMBAL_MOTOR_YAW_POSITION_SPEED,
+                                GIMBAL_MOTOR_DEFAULT_ACCEL,
+                                pulses,
+                                ZDT_STEPPER_POS_ABSOLUTE,
+                                0U) != ZDT_STEPPER_OK)
+    {
+        return false;
+    }
+
+    s_yaw_running = 1U;
+
+    return true;
+}
+
+static bool move_axis_relative(gimbal_motor_axis_t axis,
+                                float delta_deg,
+                                uint16_t speed_rpm)
+{
+    ZdtStepper_Handle *motor = get_motor(axis);
+    gimbal_motor_direction_t gimbal_dir;
+    ZdtStepper_Direction dir;
+    float abs_delta;
+    uint32_t degrees_x10;
+    uint32_t pulses;
+    uint8_t *running;
+
+    if ((s_initialized == 0U) || (motor == NULL))
+    {
+        return false;
+    }
+
+    if (speed_rpm == 0U)
+    {
+        return false;
+    }
+
+    if (speed_rpm > ZDT_STEPPER_MAX_SPEED_RPM)
+    {
+        speed_rpm = ZDT_STEPPER_MAX_SPEED_RPM;
+    }
+
+    gimbal_dir = (delta_deg >= 0.0f) ? GIMBAL_MOTOR_DIR_POSITIVE
+                                     : GIMBAL_MOTOR_DIR_NEGATIVE;
+    dir = map_direction(axis, gimbal_dir);
+
+    abs_delta = (delta_deg >= 0.0f) ? delta_deg : -delta_deg;
+    degrees_x10 = (uint32_t)(abs_delta * 10.0f + 0.5f);
+    pulses = ZdtStepper_DegreesX10ToPulses(ZDT_STEPPER_PROJECT_PULSES_PER_REV,
+                                            degrees_x10);
+
+    if (pulses == 0U)
+    {
+        return true;
+    }
+
+    if (ZdtStepper_SetPosition(motor,
+                                dir,
+                                speed_rpm,
+                                GIMBAL_MOTOR_DEFAULT_ACCEL,
+                                pulses,
+                                ZDT_STEPPER_POS_RELATIVE_CURRENT,
+                                0U) != ZDT_STEPPER_OK)
+    {
+        return false;
+    }
+
+    running = get_running_flag(axis);
+    if (running != NULL)
+    {
+        *running = 1U;
+    }
+
+    return true;
+}
+
+bool GimbalMotor_MoveYawRelative(float delta_deg, uint16_t speed_rpm)
+{
+    return move_axis_relative(GIMBAL_MOTOR_AXIS_YAW, delta_deg, speed_rpm);
+}
+
+bool GimbalMotor_MovePitchRelative(float delta_deg, uint16_t speed_rpm)
+{
+    return move_axis_relative(GIMBAL_MOTOR_AXIS_PITCH, delta_deg, speed_rpm);
+}
+
 bool GimbalMotor_DisableAll(void)
 {
     const bool yaw_ok = enable_axis(GIMBAL_MOTOR_AXIS_YAW, false);
@@ -347,6 +473,24 @@ bool GimbalMotor_GetYawAngle(float *angle_deg)
 bool GimbalMotor_GetPitchAngle(float *angle_deg)
 {
     return get_axis_angle(GIMBAL_MOTOR_AXIS_PITCH, angle_deg);
+}
+
+bool GimbalMotor_GetYawSpeed(float *speed_rpm)
+{
+    if (speed_rpm == NULL) {
+        return false;
+    }
+    *speed_rpm = s_yaw_speed_rpm;
+    return true;
+}
+
+bool GimbalMotor_GetPitchSpeed(float *speed_rpm)
+{
+    if (speed_rpm == NULL) {
+        return false;
+    }
+    *speed_rpm = s_pitch_speed_rpm;
+    return true;
 }
 
 bool GimbalMotor_IsOnline(void)

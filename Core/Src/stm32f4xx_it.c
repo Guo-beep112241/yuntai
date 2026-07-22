@@ -22,6 +22,7 @@
 #include "stm32f4xx_it.h"
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "imu_sensor.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -179,7 +180,7 @@ void EXTI3_IRQHandler(void)
   /* USER CODE END EXTI3_IRQn 0 */
   HAL_GPIO_EXTI_IRQHandler(Mag_DRDY_Pin);
   /* USER CODE BEGIN EXTI3_IRQn 1 */
-
+  ImuSensor_MagDrdyIsr();
   /* USER CODE END EXTI3_IRQn 1 */
 }
 
@@ -193,7 +194,7 @@ void EXTI4_IRQHandler(void)
   /* USER CODE END EXTI4_IRQn 0 */
   HAL_GPIO_EXTI_IRQHandler(Accel_DRDY_Pin);
   /* USER CODE BEGIN EXTI4_IRQn 1 */
-
+  ImuSensor_AccelDrdyIsr();
   /* USER CODE END EXTI4_IRQn 1 */
 }
 
@@ -249,7 +250,7 @@ void EXTI9_5_IRQHandler(void)
   /* USER CODE END EXTI9_5_IRQn 0 */
   HAL_GPIO_EXTI_IRQHandler(Gyro_DRDY_Pin);
   /* USER CODE BEGIN EXTI9_5_IRQn 1 */
-
+  ImuSensor_GyroDrdyIsr();
   /* USER CODE END EXTI9_5_IRQn 1 */
 }
 

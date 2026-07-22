@@ -84,7 +84,20 @@ Middlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM4F/port.c \
 Core/Src/sysmem.c \
 Core/Src/syscalls.c \
 User/can/motor_control.c \
-User/app/app_test.c
+User/can/can_driver.c \
+User/drv/zdt_stepper.c \
+User/modules/gimbal_motor.c \
+User/modules/chassis_control.c \
+User/sensors/bmi088.c \
+User/sensors/ist8310.c \
+User/sensors/madgwick.c \
+User/sensors/imu_sensor.c \
+User/comm/uart_comm.c \
+User/comm/uart_rc.c \
+User/bsp/bsp_buzzer.c \
+User/app/app_test.c \
+User/comm/telemetry.c \
+User/modules/chassis_controller.c
 
 # ASM sources
 ASM_SOURCES =  \
@@ -101,6 +114,8 @@ ASMM_SOURCES =
 PREFIX = arm-none-eabi-
 # The gcc compiler bin path can be either defined in make command via GCC_PATH variable (> make GCC_PATH=xxx)
 # either it can be added to the PATH environment variable.
+# Default: use Arm official toolchain (Homebrew arm-none-eabi-gcc lacks newlib headers)
+GCC_PATH ?= /Applications/ArmGNUToolchain/13.3.rel1/arm-none-eabi/bin
 ifdef GCC_PATH
 CC = $(GCC_PATH)/$(PREFIX)gcc
 AS = $(GCC_PATH)/$(PREFIX)gcc -x assembler-with-cpp
@@ -162,6 +177,11 @@ C_INCLUDES =  \
 -IDrivers/CMSIS/Device/ST/STM32F4xx/Include \
 -IDrivers/CMSIS/Include \
 -IUser/can \
+-IUser/drv \
+-IUser/modules \
+-IUser/sensors \
+-IUser/comm \
+-IUser/bsp \
 -IUser/app
 
 

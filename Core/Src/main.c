@@ -31,6 +31,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "app_test.h"
+#include "bsp_buzzer.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -70,7 +71,7 @@ void MX_FREERTOS_Init(void);
   * @brief  The application entry point.
   * @retval int
   */
-void main(void)
+int main(void)
 {
 
   /* USER CODE BEGIN 1 */
@@ -104,14 +105,15 @@ void main(void)
   MX_I2C3_Init();
   MX_TIM4_Init();
   /* USER CODE BEGIN 2 */
-  App_Init();
+  /* 蜂鸣器硬件初始化（仅配置 PWM，无延迟/RTOS调用） */
+  BSP_Buzzer_Init();
   /* USER CODE END 2 */
 
-  /* Init scheduler */
+  // /* Init scheduler */
   osKernelInitialize();  /* Call init function for freertos objects (in cmsis_os2.c) */
   MX_FREERTOS_Init();
 
-  /* Start scheduler */
+  // /* Start scheduler */
   osKernelStart();
 
   /* We should never get here as control is now taken by the scheduler */

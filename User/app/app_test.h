@@ -1,6 +1,6 @@
-#ifndef __APP_TEST_H__
-#define __APP_TEST_H__
+#include "main.h"
 
 void App_Init(void);
-
-#endif /* __APP_TEST_H__ */
+void App_MotorTest(void);
+void App_MotorSwingTest(void);
+void App_TestStraightDrive(void);

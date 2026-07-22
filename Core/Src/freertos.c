@@ -25,7 +25,8 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "motor_control.h"
+#include "app_test.h"
+#include "bsp_buzzer.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -57,27 +58,21 @@ const osThreadAttr_t defaultTask_attributes = {
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
+// void StartDefaultTask(void *argument);
 void StartDefaultTask(void *argument)
 {
   /* USER CODE BEGIN StartDefaultTask */
+  /* MCU上电提示：三声升调（调度器已启动，osDelay可用） */
+  BSP_Buzzer_PlayBootUp();
 
-  // 使能两个电机（调度器已启动，可安全使用 osDelay）
-  Motor_Enable(1);  // ID=1: Yaw 电机
-  osDelay(5);       // 短暂延时，防止 CAN 总线拥堵
-  Motor_Enable(2);  // ID=2: Pitch 电机
-
+  App_Init();
+  App_MotorSwingTest();
+  App_TestStraightDrive();
   /* Infinite loop */
   for(;;)
   {
-    // 控制电机 1 (Yaw): 速度=1000RPM, 加速度=50, 脉冲=800
-    Motor_Set_Position(1, 1000, 50, 800);
-
-    // 控制电机 2 (Pitch): 速度=1000RPM, 加速度=50, 脉冲=400
-    Motor_Set_Position(2, 1000, 50, 400);
-
-    osDelay(10);  // 10ms 控制周期
+    osDelay(100);
   }
-  /* USER CODE END StartDefaultTask */
 }
 /* USER CODE END FunctionPrototypes */
 
@@ -150,16 +145,20 @@ void MX_FREERTOS_Init(void) {
   */
 /* USER CODE END Header_StartDefaultTask */
 
-//void StartDefaultTask(void *argument)
-//{
-  /* USER CODE BEGIN StartDefaultTask */
-  /* Infinite loop */
-  //for(;;)
-  //{
-    //osDelay(1);
-  //}
+// void StartDefaultTask(void *argument)
+// {
+//   /* USER CODE BEGIN StartDefaultTask */
+//   App_Init();
+//   App_MotorTest();
+
+//   /* Infinite loop */
+//   for(;;)
+//   {
+//     osDelay(100);
+//   }
+// }
   /* USER CODE END StartDefaultTask */
-//}
+
 
 /* Private application code --------------------------------------------------*/
 /* USER CODE BEGIN Application */

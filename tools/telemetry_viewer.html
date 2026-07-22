@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Yuntai Telemetry — Real-time IMU Viewer</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --border: #30363d;
+    --text: #c9d1d9;
+    --dim: #8b949e;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --red: #f85149;
+    --yellow: #d2991d;
+    --cyan: #39d2c0;
+    --purple: #bc8cff;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+    height: 100vh; display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── Top bar ──────────────────────────── */
+  #topbar {
+    display: flex; align-items: center; gap: 16px;
+    padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  #topbar h1 { font-size: 16px; font-weight: 600; margin-right: auto; }
+  #topbar .dot { width:10px; height:10px; border-radius:50%; background:var(--red); flex-shrink:0; }
+  #topbar .dot.online { background: var(--green); }
+  #topbar button {
+    padding: 6px 14px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--panel); color: var(--text); cursor: pointer; font-size: 13px;
+  }
+  #topbar button:hover { background: #21262d; }
+  #topbar .stat { font-size: 12px; color: var(--dim); }
+
+  /* ── Main layout ───────────────────────── */
+  #main { display: flex; flex: 1; min-height: 0; }
+
+  /* 3D viewport */
+  #view3d { flex: 3; position: relative; cursor: grab; }
+  #view3d:active { cursor: grabbing; }
+  #view3d canvas { display: block; }
+
+  /* Side panels */
+  #sidebar {
+    flex: 2; padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    overflow-y: auto; max-width: 420px; min-width: 320px;
+    border-left: 1px solid var(--border); background: var(--panel);
+  }
+
+  /* ── Data cards ────────────────────────── */
+  .card {
+    background: #1c2128; border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px 14px;
+  }
+  .card h3 {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;
+    color: var(--dim); margin-bottom: 8px;
+  }
+
+  /* Attitude large number row */
+  .att-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .att-item { text-align: center; }
+  .att-item .label { font-size: 10px; color: var(--dim); text-transform: uppercase; }
+  .att-item .value { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .att-item.roll .value { color: var(--red); }
+  .att-item.pitch .value { color: var(--green); }
+  .att-item.yaw .value { color: var(--accent); }
+
+  /* Sensor value rows */
+  .row { display: flex; justify-content: space-between; padding: 3px 0; font-size: 13px; }
+  .row .key { color: var(--dim); }
+  .row .val { font-variant-numeric: tabular-nums; color: var(--cyan); }
+  .row .val.warn { color: var(--yellow); }
+
+  /* Heading target indicator */
+  .heading-bar {
+    height: 4px; border-radius: 2px; background: #21262d;
+    margin-top: 8px; position: relative; overflow: visible;
+  }
+  .heading-bar .marker {
+    position: absolute; top: -3px;
+    width: 2px; height: 10px; border-radius: 1px;
+  }
+  .heading-bar .marker.target { background: var(--yellow); }
+  .heading-bar .marker.current { background: var(--accent); }
+
+  /* FPS footer */
+  #fps { font-size: 11px; color: var(--dim); text-align: center; flex-shrink: 0; padding: 4px; }
+</style>
+</head>
+<body>
+
+<!-- ── Top bar ────────────────────────────── -->
+<div id="topbar">
+  <h1>🎯 Yuntai Telemetry</h1>
+  <div id="led" class="dot"></div>
+  <span id="conn-status" style="font-size:12px;color:var(--dim)">Disconnected</span>
+  <button id="btn-connect" onclick="toggleSerial()">Connect</button>
+  <span class="stat">Packets: <b id="pkt-count">0</b></span>
+  <span class="stat">Errors: <b id="err-count">0</b></span>
+  <span class="stat">Seq: <b id="seq-num">-</b></span>
+</div>
+
+<!-- ── Main content ───────────────────────── -->
+<div id="main">
+  <div id="view3d"></div>
+  <div id="sidebar">
+    <!-- Attitude angles -->
+    <div class="card">
+      <h3>🧭 Attitude (degrees)</h3>
+      <div class="att-grid">
+        <div class="att-item roll">
+          <div class="label">Roll</div>
+          <div class="value" id="val-roll">0.0</div>
+        </div>
+        <div class="att-item pitch">
+          <div class="label">Pitch</div>
+          <div class="value" id="val-pitch">0.0</div>
+        </div>
+        <div class="att-item yaw">
+          <div class="label">Yaw</div>
+          <div class="value" id="val-yaw">0.0</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Gyroscope -->
+    <div class="card">
+      <h3>📡 Gyroscope (deg/s)</h3>
+      <div class="row"><span class="key">X</span><span class="val" id="val-gx">0.00</span></div>
+      <div class="row"><span class="key">Y</span><span class="val" id="val-gy">0.00</span></div>
+      <div class="row"><span class="key">Z</span><span class="val" id="val-gz">0.00</span></div>
+    </div>
+
+    <!-- Accelerometer -->
+    <div class="card">
+      <h3>📐 Accelerometer (m/s²)</h3>
+      <div class="row"><span class="key">X</span><span class="val" id="val-ax">0.000</span></div>
+      <div class="row"><span class="key">Y</span><span class="val" id="val-ay">0.000</span></div>
+      <div class="row"><span class="key">Z</span><span class="val" id="val-az">0.000</span></div>
+    </div>
+
+    <!-- Wheel speeds (F401 feedback) -->
+    <div class="card">
+      <h3>🛞 Wheel Speeds (RPM) — F401 Feedback</h3>
+      <div class="row"><span class="key">FL (左前)</span><span class="val" id="val-wfl" style="color:#ff7b72">0</span></div>
+      <div class="row"><span class="key">FR (右前)</span><span class="val" id="val-wfr" style="color:#ff7b72">0</span></div>
+      <div class="row"><span class="key">RL (左后)</span><span class="val" id="val-wrl" style="color:#ff7b72">0</span></div>
+      <div class="row"><span class="key">RR (右后)</span><span class="val" id="val-wrr" style="color:#ff7b72">0</span></div>
+      <div style="display:flex; gap:4px; margin-top:6px; height:8px;">
+        <div id="bar-wfl" style="flex:1; background:#21262d; border-radius:2px; overflow:hidden"><div style="height:100%; width:50%; background:var(--red); transition:width 0.1s"></div></div>
+        <div id="bar-wfr" style="flex:1; background:#21262d; border-radius:2px; overflow:hidden"><div style="height:100%; width:50%; background:var(--red); transition:width 0.1s"></div></div>
+        <div id="bar-wrl" style="flex:1; background:#21262d; border-radius:2px; overflow:hidden"><div style="height:100%; width:50%; background:var(--red); transition:width 0.1s"></div></div>
+        <div id="bar-wrr" style="flex:1; background:#21262d; border-radius:2px; overflow:hidden"><div style="height:100%; width:50%; background:var(--red); transition:width 0.1s"></div></div>
+      </div>
+    </div>
+
+    <!-- Gimbal motor data -->
+    <div class="card">
+      <h3>🎯 Gimbal Motors</h3>
+      <div class="row"><span class="key">Yaw Speed (RPM)</span><span class="val" id="val-gyaw-spd" style="color:var(--yellow)">0.0</span></div>
+      <div class="row"><span class="key">Pitch Speed (RPM)</span><span class="val" id="val-gpit-spd" style="color:var(--yellow)">0.0</span></div>
+      <div class="row"><span class="key">Yaw Angle (deg)</span><span class="val" id="val-gyaw-ang" style="color:var(--accent)">0.0</span></div>
+      <div class="row"><span class="key">Pitch Angle (deg)</span><span class="val" id="val-gpit-ang" style="color:var(--accent)">0.0</span></div>
+    </div>
+
+    <!-- Chassis commands -->
+    <div class="card">
+      <h3>🎮 Chassis Command</h3>
+      <div class="row"><span class="key">vx (m/s)</span><span class="val" id="val-vx">0.00</span></div>
+      <div class="row"><span class="key">vy (m/s)</span><span class="val" id="val-vy">0.00</span></div>
+      <div class="row"><span class="key">omega (rad/s)</span><span class="val" id="val-wz">0.00</span></div>
+      <div class="heading-bar">
+        <div id="heading-target" class="marker target" style="left:50%"></div>
+        <div id="heading-current" class="marker current" style="left:50%"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="fps">FPS: -- | Frame #0</div>
+
+<!-- ── Three.js ────────────────────────────── -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ===================================================================
+ * CONSTANTS
+ * =================================================================== */
+const PACKET_SIZE  = 75;
+const SYNC_BYTE    = 0xAA;
+const BAUD_RATE    = 921600;
+const DEG2RAD      = Math.PI / 180.0;
+
+/* ===================================================================
+ * DOM ELEMENTS
+ * =================================================================== */
+const led           = document.getElementById('led');
+const connStatus    = document.getElementById('conn-status');
+const btnConnect    = document.getElementById('btn-connect');
+const pktCountEl    = document.getElementById('pkt-count');
+const errCountEl    = document.getElementById('err-count');
+const seqNumEl      = document.getElementById('seq-num');
+const fpsEl         = document.getElementById('fps');
+
+const dataEls = {
+  roll:  document.getElementById('val-roll'),
+  pitch: document.getElementById('val-pitch'),
+  yaw:   document.getElementById('val-yaw'),
+  gx:    document.getElementById('val-gx'),
+  gy:    document.getElementById('val-gy'),
+  gz:    document.getElementById('val-gz'),
+  ax:    document.getElementById('val-ax'),
+  ay:    document.getElementById('val-ay'),
+  az:    document.getElementById('val-az'),
+  vx:    document.getElementById('val-vx'),
+  vy:    document.getElementById('val-vy'),
+  wz:    document.getElementById('val-wz'),
+  wfl:   document.getElementById('val-wfl'),
+  wfr:   document.getElementById('val-wfr'),
+  wrl:   document.getElementById('val-wrl'),
+  wrr:   document.getElementById('val-wrr'),
+  gyawSpd: document.getElementById('val-gyaw-spd'),
+  gpitSpd: document.getElementById('val-gpit-spd'),
+  gyawAng: document.getElementById('val-gyaw-ang'),
+  gpitAng: document.getElementById('val-gpit-ang'),
+};
+
+/* Wheel speed bars */
+const barWfl = document.getElementById('bar-wfl').firstElementChild;
+const barWfr = document.getElementById('bar-wfr').firstElementChild;
+const barWrl = document.getElementById('bar-wrl').firstElementChild;
+const barWrr = document.getElementById('bar-wrr').firstElementChild;
+
+const headingTarget  = document.getElementById('heading-target');
+const headingCurrent = document.getElementById('heading-current');
+
+/* ===================================================================
+ * THREE.JS SCENE
+ * =================================================================== */
+const container = document.getElementById('view3d');
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d1117);
+
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+camera.position.set(4, 3, 5);
+camera.lookAt(0, 0, 0);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.shadowMap.enabled = true;
+container.appendChild(renderer.domElement);
+
+/* Controls */
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.update();
+
+/* Lighting */
+const ambient = new THREE.AmbientLight(0x404060, 2.5);
+scene.add(ambient);
+const dir = new THREE.DirectionalLight(0xffffff, 3);
+dir.position.set(5, 10, 3);
+scene.add(dir);
+
+/* Grid */
+const grid = new THREE.GridHelper(6, 20, 0x30363d, 0x21262d);
+scene.add(grid);
+
+/* ── Robot body (C-board model) ─────────── */
+const robot = new THREE.Group();
+scene.add(robot);
+
+/* Main board — flat rectangular box */
+const boardGeo = new THREE.BoxGeometry(1.8, 0.15, 1.2);
+const boardMat = new THREE.MeshStandardMaterial({
+  color: 0x1a5c2a, roughness: 0.6, metalness: 0.2
+});
+const board = new THREE.Mesh(boardGeo, boardMat);
+board.position.y = 0.075;
+robot.add(board);
+
+/* Chips on board */
+const chipGeo = new THREE.BoxGeometry(0.5, 0.06, 0.5);
+const chipMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.4 });
+const chip = new THREE.Mesh(chipGeo, chipMat);
+chip.position.set(0, 0.18, 0);
+robot.add(chip);
+
+const chip2Geo = new THREE.BoxGeometry(0.25, 0.04, 0.3);
+const chip2 = new THREE.Mesh(chip2Geo, chipMat);
+chip2.position.set(0.5, 0.17, 0.3);
+robot.add(chip2);
+
+/* Forward arrow */
+const arrowShape = new THREE.ConeGeometry(0.15, 0.5, 8);
+const arrowMat = new THREE.MeshStandardMaterial({
+  color: 0xff4444, roughness: 0.3, emissive: 0x330000
+});
+const arrow = new THREE.Mesh(arrowShape, arrowMat);
+arrow.position.set(1.3, 0.15, 0);
+arrow.rotation.z = -Math.PI / 2;
+robot.add(arrow);
+
+/* Axis helper ring (yaw ring) */
+const ringGeo = new THREE.TorusGeometry(1.1, 0.02, 16, 64);
+const ringMat = new THREE.MeshBasicMaterial({ color: 0x58a6ff, transparent: true, opacity: 0.5 });
+const ring = new THREE.Mesh(ringGeo, ringMat);
+ring.rotation.x = Math.PI / 2;
+ring.position.y = 0.01;
+robot.add(ring);
+
+/* ===================================================================
+ * RESIZE
+ * =================================================================== */
+function resize() {
+  const rect = container.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+  camera.aspect = rect.width / rect.height;
+  camera.updateProjectionMatrix();
+  renderer.setSize(rect.width, rect.height);
+}
+window.addEventListener('resize', resize);
+
+/* ===================================================================
+ * SERIAL STATE
+ * =================================================================== */
+let port = null;
+let reader = null;
+let keepReading = false;
+let pktCount = 0;
+let errCount = 0;
+let lastSeq = -1;
+let frameCount = 0;
+let fpsTimer = performance.now();
+let fps = 0;
+
+/* Latest parsed data */
+let latestData = {
+  roll: 0, pitch: 0, yaw: 0,
+  gx: 0, gy: 0, gz: 0,
+  ax: 0, ay: 0, az: 0,
+  vx: 0, vy: 0, omega: 0,
+  wfl: 0, wfr: 0, wrl: 0, wrr: 0,
+  gyawSpd: 0, gpitSpd: 0,
+  gyawAng: 0, gpitAng: 0,
+};
+let initialYaw = null;
+
+function setConnected(on) {
+  led.classList.toggle('online', on);
+  connStatus.textContent = on ? `Connected @ ${BAUD_RATE} baud` : 'Disconnected';
+  btnConnect.textContent = on ? 'Disconnect' : 'Connect';
+}
+
+/* ===================================================================
+ * BINARY PARSER
+ * =================================================================== */
+function parsePacket(buf) {
+  /* buf must be 51 bytes, already sync-checked */
+  if (buf.byteLength !== PACKET_SIZE) return null;
+
+  /* Verify checksum: XOR of bytes [1..49] must equal byte [50] */
+  const u8 = new Uint8Array(buf);
+  let csum = 0;
+  for (let i = 1; i < PACKET_SIZE - 1; i++) csum ^= u8[i];
+  if (csum !== u8[PACKET_SIZE - 1]) return null;
+
+  const dv = new DataView(buf);
+  const LE = true; /* STM32F4 is little-endian */
+
+  return {
+    seq:      dv.getUint8(1),
+    roll:     dv.getFloat32(2,  LE),
+    pitch:    dv.getFloat32(6,  LE),
+    yaw:      dv.getFloat32(10, LE),
+    gx:       dv.getFloat32(14, LE),
+    gy:       dv.getFloat32(18, LE),
+    gz:       dv.getFloat32(22, LE),
+    ax:       dv.getFloat32(26, LE),
+    ay:       dv.getFloat32(30, LE),
+    az:       dv.getFloat32(34, LE),
+    vx:       dv.getFloat32(38, LE),
+    vy:       dv.getFloat32(42, LE),
+    omega:    dv.getFloat32(46, LE),
+    wfl:      dv.getInt16(50,   LE),
+    wfr:      dv.getInt16(52,   LE),
+    wrl:      dv.getInt16(54,   LE),
+    wrr:      dv.getInt16(56,   LE),
+    gyawSpd:  dv.getFloat32(58, LE),
+    gpitSpd:  dv.getFloat32(62, LE),
+    gyawAng:  dv.getFloat32(66, LE),
+    gpitAng:  dv.getFloat32(70, LE),
+  };
+}
+
+/* ===================================================================
+ * SERIAL READER
+ * =================================================================== */
+async function readLoop() {
+  const buffer = new Uint8Array(256);
+  let bufIdx  = 0;
+  let syncIdx = -1;
+
+  try {
+    while (keepReading && reader) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+
+      for (let i = 0; i < value.length; i++) {
+        buffer[bufIdx] = value[i];
+
+        /* Look for sync byte */
+        if (buffer[bufIdx] === SYNC_BYTE && bufIdx >= 0) {
+          syncIdx = bufIdx;
+        }
+
+        bufIdx++;
+
+        /* If we have a sync and enough bytes for a full packet */
+        if (syncIdx >= 0 && bufIdx - syncIdx >= PACKET_SIZE) {
+          const pktBuf = buffer.slice(syncIdx, syncIdx + PACKET_SIZE);
+
+          const data = parsePacket(pktBuf.buffer);
+          if (data) {
+            pktCount++;
+            /* Detect seq gaps */
+            if (lastSeq >= 0 && data.seq !== ((lastSeq + 1) & 0xFF)) {
+              errCount++;
+            }
+            lastSeq = data.seq;
+            latestData = data;
+
+            /* Update UI once per frame (requestAnimationFrame handles sync) */
+          } else {
+            errCount++;
+          }
+
+          /* Slide to after this packet */
+          const remaining = bufIdx - (syncIdx + PACKET_SIZE);
+          if (remaining > 0) {
+            buffer.copyWithin(0, syncIdx + PACKET_SIZE, bufIdx);
+          }
+          bufIdx  = remaining > 0 ? remaining : 0;
+          syncIdx = -1;
+
+          /* Re-scan for sync */
+          for (let j = 0; j < bufIdx; j++) {
+            if (buffer[j] === SYNC_BYTE) { syncIdx = j; break; }
+          }
+        }
+
+        /* Prevent buffer overflow */
+        if (bufIdx >= buffer.length) {
+          if (syncIdx > 0) {
+            buffer.copyWithin(0, syncIdx, bufIdx);
+            bufIdx -= syncIdx;
+          } else {
+            bufIdx = 0;
+          }
+          syncIdx = -1;
+        }
+      }
+    }
+  } catch (e) {
+    console.error('Serial read error:', e);
+  }
+
+  /* If we exit the loop unexpectedly, clean up */
+  if (keepReading) {
+    keepReading = false;
+    if (port) {
+      try { await port.close(); } catch (_) {}
+      port = null;
+    }
+    setConnected(false);
+  }
+}
+
+/* ===================================================================
+ * CONNECT / DISCONNECT
+ * =================================================================== */
+async function connectSerial() {
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: BAUD_RATE, dataBits: 8, stopBits: 1, parity: 'none' });
+    setConnected(true);
+    keepReading = true;
+    pktCount = 0;
+    errCount = 0;
+    lastSeq  = -1;
+    reader = port.readable.getReader();
+    readLoop(); /* fire and forget */
+  } catch (e) {
+    if (e.name !== 'AbortError') {
+      console.error('Serial connect error:', e);
+      alert('Serial connection failed: ' + e.message);
+    }
+  }
+}
+
+async function disconnectSerial() {
+  keepReading = false;
+  if (reader) {
+    try { await reader.cancel(); } catch (_) {}
+    reader.releaseLock();
+    reader = null;
+  }
+  if (port) {
+    try { await port.close(); } catch (_) {}
+    port = null;
+  }
+  initialYaw = null;
+  setConnected(false);
+}
+
+window.toggleSerial = function() {
+  if (port) disconnectSerial();
+  else connectSerial();
+};
+
+/* ===================================================================
+ * RENDER LOOP
+ * =================================================================== */
+function updateUI(data) {
+  dataEls.roll.textContent  = data.roll.toFixed(1);
+  dataEls.pitch.textContent = data.pitch.toFixed(1);
+  dataEls.yaw.textContent   = data.yaw.toFixed(1);
+  dataEls.gx.textContent    = data.gx.toFixed(2);
+  dataEls.gy.textContent    = data.gy.toFixed(2);
+  dataEls.gz.textContent    = data.gz.toFixed(2);
+  dataEls.ax.textContent    = data.ax.toFixed(3);
+  dataEls.ay.textContent    = data.ay.toFixed(3);
+  dataEls.az.textContent    = data.az.toFixed(3);
+  dataEls.vx.textContent    = data.vx.toFixed(2);
+  dataEls.vy.textContent    = data.vy.toFixed(2);
+  dataEls.wz.textContent    = data.omega.toFixed(2);
+
+  /* Wheel speeds */
+  const MAX_WHEEL_RPM = 300;
+  dataEls.wfl.textContent   = data.wfl;
+  dataEls.wfr.textContent   = data.wfr;
+  dataEls.wrl.textContent   = data.wrl;
+  dataEls.wrr.textContent   = data.wrr;
+  const updateBar = (bar, rpm) => {
+    const pct = Math.min(100, Math.abs(rpm) / MAX_WHEEL_RPM * 100);
+    bar.style.width = `${50 + (rpm >= 0 ? pct/2 : -pct/2)}%`;
+    bar.style.background = rpm >= 0 ? 'var(--green)' : 'var(--red)';
+  };
+  updateBar(barWfl, data.wfl);
+  updateBar(barWfr, data.wfr);
+  updateBar(barWrl, data.wrl);
+  updateBar(barWrr, data.wrr);
+
+  /* Gimbal motors */
+  dataEls.gyawSpd.textContent = data.gyawSpd.toFixed(1);
+  dataEls.gpitSpd.textContent = data.gpitSpd.toFixed(1);
+  dataEls.gyawAng.textContent = data.gyawAng.toFixed(1);
+  dataEls.gpitAng.textContent = data.gpitAng.toFixed(1);
+
+  /* Heading bar: map yaw [-180,180] → [0%,100%] */
+  const yawPct = ((latestData.yaw + 180) / 360) * 100;
+  headingCurrent.style.left = `${Math.max(0, Math.min(100, yawPct))}%`;
+
+  pktCountEl.textContent = pktCount;
+  errCountEl.textContent = errCount;
+  seqNumEl.textContent   = lastSeq >= 0 ? lastSeq : '-';
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  /* FPS counter */
+  frameCount++;
+  const now = performance.now();
+  if (now - fpsTimer >= 1000) {
+    fps = Math.round(frameCount / ((now - fpsTimer) / 1000));
+    frameCount = 0;
+    fpsTimer = now;
+    fpsEl.textContent = `FPS: ${fps} | Packets: ${pktCount}`;
+  }
+
+  /* Update 3D rotation from latest IMU data */
+  const r = latestData.roll  * DEG2RAD;
+  const p = latestData.pitch * DEG2RAD;
+  const y = latestData.yaw   * DEG2RAD;
+
+  /*
+   * IMU convention: roll=X, pitch=Y, yaw=Z (aerospace ZYX).
+   * Three.js Euler default is XYZ.  Use 'YXZ' order and negate
+   * pitch / yaw so the visual matches real-world board motion.
+   */
+  robot.rotation.set(-p, -y, r, 'YXZ');
+
+  controls.update();
+  renderer.render(scene, camera);
+
+  /* UI update every frame while connected */
+  if (port && keepReading) {
+    updateUI(latestData);
+  }
+}
+
+/* ===================================================================
+ * INIT
+ * =================================================================== */
+resize();
+animate();
+
+/* Warn if Web Serial is not available */
+if (!('serial' in navigator)) {
+  alert('Web Serial API not available.\n\nPlease use Chrome or Edge (version 89+).\n' +
+        'If using file:// protocol, try serving with:\n' +
+        '  python3 -m http.server 8080\n' +
+        'Then open http://localhost:8080/tools/telemetry_viewer.html');
+  btnConnect.disabled = true;
+  btnConnect.textContent = 'Unsupported';
+}
+</script>
+</body>
+</html>

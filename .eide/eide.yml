@@ -11,7 +11,8 @@ srcDirs:
   - User
 virtualFolder:
   name: <virtual_root>
-  files: []
+  files:
+    - path: startup_stm32f407xx.s
   folders: []
 dependenceList: []
 outDir: build
@@ -35,6 +36,11 @@ targets:
         - Drivers/STM32F4xx_HAL_Driver/Inc/Legacy
         - User/can
         - User/app
+        - User/modules
+        - User/drv
+        - User/bsp
+        - User/comm
+        - User/sensors
       libList: []
     excludeList: []
     settings:
