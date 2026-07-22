@@ -18,9 +18,18 @@ extern "C" {
  *   "CMD arg0 arg1 …\n"
  *
  * Supported commands (debug-only for now):
- *   "PING"       → reply "PONG\n"
- *   "STOP"       → emergency stop chassis
- *   "VX <mps>"   → set forward velocity
+ *   "PING"         → reply "PONG\n"
+ *   "STOP"         → emergency stop chassis
+ *   "M <vx> <vy> <wz>" → full chassis motion (m/s, m/s, rad/s)
+ *   "VX <mps>"     → set forward velocity (legacy)
+ *   "GY <rpm>"     → gimbal yaw speed
+ *   "GP <rpm>"     → gimbal pitch speed
+ *   "MS <rpm>"     → set max wheel speed
+ *   "IDLE"         → direct control mode
+ *   "HOLD"         → heading hold mode (IMU yaw lock)
+ *   "LED ON"       → turn test LED on
+ *   "LED OFF"      → turn test LED off
+ *   "LED"          → toggle test LED
  *
  * This module is designed to be extended with a binary protocol later.
  * ======================================================================== */

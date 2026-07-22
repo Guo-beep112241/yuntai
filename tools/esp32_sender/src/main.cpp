@@ -7,7 +7,7 @@
  *   F407 USART1 RX (PB7) → ESP32 GPIO17 (TX2)   ← 需连接此线以支持下行
  *   F407 GND              → ESP32 GND
  *
- * Uplink:   Receives 75-byte telemetry packets from F407 at 921600 baud
+ * Uplink:   Receives 75-byte telemetry packets from F407 at 115200 baud
  *           and forwards them via ESP-NOW to the receiver.
  * Downlink: Receives variable-length packets from receiver via ESP-NOW
  *           and forwards them to F407 via UART2 TX (text commands).
@@ -19,7 +19,7 @@
 #include <WiFi.h>
 
 /* ── UART config ─────────────────────────── */
-#define UART_BAUD   921600
+#define UART_BAUD   115200
 #define UART_RX_PIN 16      /* F407 TX → GPIO16 (ESP32 RX2) */
 #define UART_TX_PIN 17      /* F407 RX → GPIO17 (ESP32 TX2) */
 

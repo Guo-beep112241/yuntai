@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Robot Control Dashboard</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #1a1d27;
+    --border: #2a2d3a;
+    --text: #c9d1d9;
+    --dim: #6e7681;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --red: #f85149;
+    --orange: #d2991d;
+    --cyan: #39d2c0;
+    --purple: #bc8cff;
+    --radius: 8px;
+    --font: 'SF Mono', 'Consolas', 'Monaco', monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, sans-serif;
+    height: 100vh; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+
+  /* ── Top bar ─────────────────────────────── */
+  #topbar {
+    display: flex; align-items: center; gap: 12px;
+    padding: 8px 16px; background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  #topbar h1 { font-size: 16px; font-weight: 600; margin-right: auto; }
+  #status-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--red); flex-shrink: 0;
+  }
+  #status-dot.connected { background: var(--green); }
+  #status-text { font-size: 12px; color: var(--dim); }
+  button {
+    background: var(--accent); color: #fff; border: none;
+    padding: 6px 16px; border-radius: var(--radius);
+    font-size: 13px; cursor: pointer; font-weight: 500;
+  }
+  button:hover { opacity: 0.85; }
+  button.danger { background: var(--red); }
+  button.secondary { background: var(--border); }
+  .stat-chip {
+    font-size: 11px; color: var(--dim); font-family: var(--font);
+    background: #111; padding: 3px 8px; border-radius: 4px;
+  }
+  .stat-chip span { color: var(--text); font-weight: 600; }
+
+  /* ── Main layout ──────────────────────────── */
+  #main {
+    display: flex; flex: 1; gap: 1px; background: var(--border);
+    overflow: hidden;
+  }
+  .panel {
+    background: var(--panel); padding: 16px;
+    display: flex; flex-direction: column; gap: 12px;
+    overflow-y: auto;
+  }
+  #left-panel  { width: 360px; flex-shrink: 0; }
+  #right-panel { flex: 1; }
+
+  .section-title {
+    font-size: 11px; text-transform: uppercase;
+    letter-spacing: 1.5px; color: var(--dim);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px; margin-bottom: 4px;
+  }
+
+  /* ── Sliders ──────────────────────────────── */
+  .slider-group { display: flex; flex-direction: column; gap: 4px; }
+  .slider-label {
+    display: flex; justify-content: space-between;
+    font-size: 12px;
+  }
+  .slider-label .val { color: var(--accent); font-family: var(--font); }
+  input[type=range] {
+    -webkit-appearance: none; width: 100%; height: 6px;
+    background: var(--border); border-radius: 3px; outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 16px; height: 16px;
+    border-radius: 50%; background: var(--accent); cursor: pointer;
+  }
+
+  /* ── Keyboard hint ────────────────────────── */
+  #key-hint {
+    display: grid; grid-template-columns: repeat(3, 60px);
+    grid-template-rows: repeat(3, 60px); gap: 4px;
+    justify-content: center; margin: 8px 0;
+  }
+  .key-cell {
+    display: flex; align-items: center; justify-content: center;
+    background: var(--border); border-radius: 6px;
+    font-size: 20px; font-weight: 700; color: var(--dim);
+    user-select: none; transition: all 0.08s;
+    border: 2px solid transparent;
+  }
+  .key-cell.active {
+    background: #1a3a5c; color: var(--accent);
+    border-color: var(--accent);
+    box-shadow: 0 0 12px rgba(88,166,255,0.3);
+  }
+  .key-cell.empty { background: transparent; }
+
+  /* ── Stop button ──────────────────────────── */
+  #btn-stop {
+    width: 100%; padding: 14px; font-size: 18px; font-weight: 700;
+    border-radius: var(--radius); letter-spacing: 2px;
+  }
+
+  /* ── Mode toggle ──────────────────────────── */
+  .mode-row { display: flex; gap: 8px; }
+  .mode-btn {
+    flex: 1; padding: 8px; border-radius: var(--radius);
+    border: 1px solid var(--border); background: transparent;
+    color: var(--dim); cursor: pointer; font-size: 12px;
+    text-align: center;
+  }
+  .mode-btn.active { border-color: var(--accent); color: var(--accent); background: #58a6ff15; }
+
+  /* ── Telemetry grid ───────────────────────── */
+  .telem-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 8px;
+  }
+  .telem-card {
+    background: #11131a; border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 10px 12px;
+  }
+  .telem-card .label { font-size: 10px; color: var(--dim); text-transform: uppercase; }
+  .telem-card .value { font-size: 22px; font-weight: 700; font-family: var(--font); }
+  .telem-card .sub { font-size: 11px; color: var(--dim); margin-top: 2px; }
+
+  /* wheel row */
+  .wheel-row { display: flex; gap: 8px; }
+  .wheel-item {
+    flex: 1; text-align: center; background: #11131a;
+    border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 8px 4px;
+  }
+  .wheel-item .wlabel { font-size: 10px; color: var(--dim); }
+  .wheel-item .wval { font-size: 18px; font-weight: 700; font-family: var(--font); }
+
+  /* ── Responsive ───────────────────────────── */
+  @media (max-width: 800px) {
+    #main { flex-direction: column; }
+    #left-panel { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- TOP BAR                                                           -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div id="topbar">
+  <h1>🤖 Robot Control</h1>
+  <div id="status-dot"></div>
+  <span id="status-text">Disconnected</span>
+  <button id="btn-connect" onclick="connect()">🔌 Connect</button>
+  <span class="stat-chip">Pkts: <span id="stat-pkts">0</span></span>
+  <span class="stat-chip">FPS: <span id="stat-fps">0</span></span>
+  <span class="stat-chip">Err: <span id="stat-errs">0</span></span>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- MAIN BODY                                                         -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div id="main">
+
+  <!-- ── LEFT PANEL ─────────────────────────── -->
+  <div id="left-panel" class="panel">
+
+    <div class="section-title">🎮 Control Mode</div>
+    <div class="mode-row">
+      <button class="mode-btn active" id="mode-idle"  onclick="setMode('IDLE')">🕹 Direct</button>
+      <button class="mode-btn"         id="mode-hold" onclick="setMode('HOLD')">🧭 Heading Hold</button>
+    </div>
+
+    <div class="section-title">⚡ Chassis Speed</div>
+    <div class="slider-group">
+      <div class="slider-label"><span>Max Speed</span><span class="val" id="val-speed">0.30 m/s</span></div>
+      <input type="range" id="slider-speed" min="0.05" max="1.0" step="0.05" value="0.3"
+             oninput="onSpeedChange()">
+    </div>
+
+    <div class="section-title">⌨️ Keyboard Controls</div>
+    <div id="key-hint">
+      <div class="key-cell empty"></div>
+      <div class="key-cell" id="key-w">W<br>↑</div>
+      <div class="key-cell empty"></div>
+      <div class="key-cell" id="key-a">A<br>←</div>
+      <div class="key-cell" id="key-s">S<br>↓</div>
+      <div class="key-cell" id="key-d">D<br>→</div>
+      <div class="key-cell empty"></div>
+      <div class="key-cell" id="key-q">Q<br>↺</div>
+      <div class="key-cell" id="key-e">E<br>↻</div>
+    </div>
+    <div style="text-align:center;font-size:11px;color:var(--dim);">
+      Space = STOP &nbsp;|&nbsp; Release all keys = coast
+    </div>
+
+    <button id="btn-stop" class="danger" onmousedown="sendStop()" ontouchstart="sendStop()">
+      🛑 STOP
+    </button>
+
+    <div class="section-title">🎯 Gimbal</div>
+    <div class="slider-group">
+      <div class="slider-label"><span>Yaw Speed</span><span class="val" id="val-gyaw">0 RPM</span></div>
+      <input type="range" id="slider-gyaw" min="-500" max="500" step="10" value="0"
+             oninput="onGimbalChange()">
+    </div>
+    <div class="slider-group">
+      <div class="slider-label"><span>Pitch Speed</span><span class="val" id="val-gpit">0 RPM</span></div>
+      <input type="range" id="slider-gpit" min="-500" max="500" step="10" value="0"
+             oninput="onGimbalChange()">
+    </div>
+  </div>
+
+  <!-- ── RIGHT PANEL ────────────────────────── -->
+  <div id="right-panel" class="panel">
+
+    <div class="section-title">📐 IMU Attitude</div>
+    <div class="telem-grid">
+      <div class="telem-card">
+        <div class="label">Roll</div>
+        <div class="value" id="t-roll" style="color:var(--red)">--</div>
+        <div class="sub">deg</div>
+      </div>
+      <div class="telem-card">
+        <div class="label">Pitch</div>
+        <div class="value" id="t-pitch" style="color:var(--green)">--</div>
+        <div class="sub">deg</div>
+      </div>
+      <div class="telem-card">
+        <div class="label">Yaw</div>
+        <div class="value" id="t-yaw" style="color:var(--accent)">--</div>
+        <div class="sub">deg</div>
+      </div>
+    </div>
+
+    <div class="section-title">🔄 Gyroscope (dps)</div>
+    <div class="telem-grid">
+      <div class="telem-card"><div class="label">Gyro X</div><div class="value" id="t-gx">--</div></div>
+      <div class="telem-card"><div class="label">Gyro Y</div><div class="value" id="t-gy">--</div></div>
+      <div class="telem-card"><div class="label">Gyro Z</div><div class="value" id="t-gz">--</div></div>
+    </div>
+
+    <div class="section-title">📏 Accelerometer (m/s²)</div>
+    <div class="telem-grid">
+      <div class="telem-card"><div class="label">Accel X</div><div class="value" id="t-ax">--</div></div>
+      <div class="telem-card"><div class="label">Accel Y</div><div class="value" id="t-ay">--</div></div>
+      <div class="telem-card"><div class="label">Accel Z</div><div class="value" id="t-az">--</div></div>
+    </div>
+
+    <div class="section-title">🛞 Wheel RPM (feedback from F401)</div>
+    <div class="wheel-row">
+      <div class="wheel-item"><div class="wlabel">FL</div><div class="wval" id="t-wfl">--</div></div>
+      <div class="wheel-item"><div class="wlabel">FR</div><div class="wval" id="t-wfr">--</div></div>
+      <div class="wheel-item"><div class="wlabel">RL</div><div class="wval" id="t-wrl">--</div></div>
+      <div class="wheel-item"><div class="wlabel">RR</div><div class="wval" id="t-wrr">--</div></div>
+    </div>
+
+    <div class="section-title">🤖 Command (sent)</div>
+    <div class="telem-grid">
+      <div class="telem-card"><div class="label">Cmd Vx</div><div class="value" id="t-cvx">--</div><div class="sub">m/s</div></div>
+      <div class="telem-card"><div class="label">Cmd Vy</div><div class="value" id="t-cvy">--</div><div class="sub">m/s</div></div>
+      <div class="telem-card"><div class="label">Cmd ω</div><div class="value" id="t-com">--</div><div class="sub">rad/s</div></div>
+    </div>
+
+    <div class="section-title">🎯 Gimbal State</div>
+    <div class="telem-grid">
+      <div class="telem-card"><div class="label">Yaw Angle</div><div class="value" id="t-gya">--</div><div class="sub">deg</div></div>
+      <div class="telem-card"><div class="label">Pitch Angle</div><div class="value" id="t-gpa">--</div><div class="sub">deg</div></div>
+      <div class="telem-card"><div class="label">Yaw Speed</div><div class="value" id="t-gys">--</div><div class="sub">RPM</div></div>
+      <div class="telem-card"><div class="label">Pitch Speed</div><div class="value" id="t-gps">--</div><div class="sub">RPM</div></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- SCRIPTS                                                           -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<script>
+// ── Packet format (from telemetry.h) ────────────────────────────────
+const PKT_SIZE = 75;
+const SYNC_BYTE = 0xAA;
+
+// Offsets into the 75-byte packet
+const OFF = {
+  SYNC:     0,
+  SEQ:      1,
+  ROLL:     2,    // float32 LE
+  PITCH:    6,    // float32 LE
+  YAW:      10,   // float32 LE
+  GYRO_X:   14,   // float32 LE
+  GYRO_Y:   18,   // float32 LE
+  GYRO_Z:   22,   // float32 LE
+  ACCEL_X:  26,   // float32 LE
+  ACCEL_Y:  30,   // float32 LE
+  ACCEL_Z:  34,   // float32 LE
+  CMD_VX:   38,   // float32 LE
+  CMD_VY:   42,   // float32 LE
+  CMD_OMEGA:46,   // float32 LE
+  WHEEL_FL: 50,   // int16 LE
+  WHEEL_FR: 52,   // int16 LE
+  WHEEL_RL: 54,   // int16 LE
+  WHEEL_RR: 56,   // int16 LE
+  GIM_YAW_SPD: 58,  // float32 LE
+  GIM_PIT_SPD: 62,  // float32 LE
+  GIM_YAW_ANG: 66,  // float32 LE
+  GIM_PIT_ANG: 70,  // float32 LE
+  CHECKSUM:  74
+};
+
+// ── State ───────────────────────────────────────────────────────────
+let port = null;
+let reader = null;
+let writer = null;
+let keepReading = false;
+let pktCount = 0;
+let errCount = 0;
+let fpsTimer = 0;
+let fpsCount = 0;
+
+let chassisSpeed = 0.30;   // m/s
+let rotSpeed = 1.0;        // rad/s for rotation
+let curMode = 'IDLE';
+
+// Key tracking
+const keysHeld = new Set();
+const KEY_MAP = {
+  'w':       ['key-w',  1, 0, 0],
+  'arrowup':    ['key-w',  1, 0, 0],
+  's':       ['key-s', -1, 0, 0],
+  'arrowdown':  ['key-s', -1, 0, 0],
+  'a':       ['key-a',  0, 1, 0],
+  'arrowleft':  ['key-a',  0, 1, 0],
+  'd':       ['key-d',  0,-1, 0],
+  'arrowright': ['key-d',  0,-1, 0],
+  'q':       ['key-q',  0, 0, 1],
+  'e':       ['key-e',  0, 0,-1],
+};
+
+// ── Web Serial ──────────────────────────────────────────────────────
+async function connect() {
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+
+    writer = port.writable.getWriter();
+    keepReading = true;
+    pktCount = 0; errCount = 0;
+
+    document.getElementById('status-dot').classList.add('connected');
+    document.getElementById('status-text').textContent =
+      'Connected @ 115200';
+    document.getElementById('btn-connect').textContent = '🔌 Reconnect';
+
+    // Send initialisation commands
+    sendCmd('IDLE');
+    fpsTimer = performance.now();
+    fpsCount = 0;
+
+    readLoop();
+  } catch (e) {
+    if (e.name !== 'NotFoundError') {
+      console.error('Serial error:', e);
+      alert('Serial connection failed: ' + e.message);
+    }
+  }
+}
+
+async function readLoop() {
+  const buf = new Uint8Array(1024);
+  let accum = new Uint8Array(0);
+
+  while (keepReading && port && port.readable) {
+    try {
+      const { value, done } = await port.readable.getReader().read();
+      // Can't reuse reader — restart with a fresh one each time:
+    } catch (e) {
+      break;
+    }
+  }
+
+  // Actually, use the proper Web Serial pattern:
+  if (!port || !port.readable) return;
+
+  const textDecoder = new TextDecoder();
+  let ringBuf = new Uint8Array(4096);
+  let writePos = 0;
+
+  while (keepReading && port && port.readable) {
+    try {
+      const reader = port.readable.getReader();
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (!value) continue;
+
+          for (let i = 0; i < value.length; i++) {
+            ringBuf[writePos] = value[i];
+            writePos = (writePos + 1) % ringBuf.length;
+          }
+
+          // Parse all complete packets in the ring buffer
+          parsePackets(ringBuf, writePos);
+        }
+      } finally {
+        reader.releaseLock();
+      }
+    } catch (e) {
+      console.error('Read error:', e);
+      await sleep(100);
+    }
+  }
+}
+
+// ── Packet parser ───────────────────────────────────────────────────
+function parsePackets(buf, writePos) {
+  // Scan buffer for sync bytes, attempt to parse 75-byte packets
+  // Simple approach: look at the buffer as a circular buffer,
+  // find 0xAA, try to read 75 bytes from there
+  for (let attempt = 0; attempt < 50; attempt++) {
+    // Find sync in the last ~512 bytes
+    let start = (writePos - 512 + buf.length) % buf.length;
+    let bytes = new Uint8Array(512);
+    for (let i = 0; i < 512; i++) {
+      bytes[i] = buf[(start + i) % buf.length];
+    }
+
+    let syncIdx = -1;
+    for (let i = 0; i < 512 - PKT_SIZE; i++) {
+      if (bytes[i] === SYNC_BYTE) {
+        // Try to extract a packet
+        if (i + PKT_SIZE > 512) break;
+        let pkt = bytes.slice(i, i + PKT_SIZE);
+
+        // Verify checksum: XOR bytes[1..73] == bytes[74]
+        let csum = 0;
+        for (let j = 1; j < PKT_SIZE - 1; j++) {
+          csum ^= pkt[j];
+        }
+        if (csum === pkt[PKT_SIZE - 1]) {
+          processPacket(pkt);
+          // Remove consumed bytes by advancing writePos past them
+          // (mark as consumed by zeroing sync)
+          buf[(start + i) % buf.length] = 0;
+          break;  // One packet per scan iteration
+        } else {
+          syncIdx = i;
+        }
+      }
+    }
+    if (syncIdx < 0) break; // No more sync bytes found
+  }
+}
+
+// Simpler approach: maintain a linear buffer
+let pktBuf = new Uint8Array(0);
+
+async function readLoop2() {
+  while (keepReading && port && port.readable) {
+    try {
+      const reader = port.readable.getReader();
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (!value) continue;
+
+          // Append to packet buffer
+          let combined = new Uint8Array(pktBuf.length + value.length);
+          combined.set(pktBuf, 0);
+          combined.set(value, pktBuf.length);
+          pktBuf = combined;
+
+          // Parse all complete packets
+          while (pktBuf.length >= PKT_SIZE) {
+            // Find sync
+            let syncIdx = pktBuf.indexOf(SYNC_BYTE);
+            if (syncIdx < 0) { pktBuf = pktBuf.slice(-256); break; }
+            if (syncIdx > 0) pktBuf = pktBuf.slice(syncIdx);  // Discard before sync
+
+            if (pktBuf.length < PKT_SIZE) break;
+
+            // Verify checksum of this candidate
+            let csum = 0;
+            for (let j = 1; j < PKT_SIZE - 1; j++) csum ^= pktBuf[j];
+
+            if (csum === pktBuf[PKT_SIZE - 1]) {
+              processPacket(pktBuf.slice(0, PKT_SIZE));
+              pktBuf = pktBuf.slice(PKT_SIZE);
+              pktCount++;
+            } else {
+              // Invalid — skip this sync byte and try next
+              pktBuf = pktBuf.slice(1);
+              errCount++;
+            }
+          }
+
+          // Keep buffer from growing too large
+          if (pktBuf.length > 2048) pktBuf = pktBuf.slice(-1024);
+        }
+      } finally {
+        reader.releaseLock();
+      }
+    } catch (e) {
+      console.error('Read error:', e);
+      await sleep(100);
+    }
+  }
+}
+
+// Patch: re-assign the read loop
+readLoop = readLoop2;
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function processPacket(pkt) {
+  const v = new DataView(pkt.buffer, pkt.byteOffset, pkt.byteLength);
+
+  // Helper: float32 LE
+  function f32(off) { return v.getFloat32(off, true); }
+  function i16(off) { return v.getInt16(off, true); }
+
+  // Update telemetry display
+  setVal('t-roll',  f32(OFF.ROLL).toFixed(1) + '°');
+  setVal('t-pitch', f32(OFF.PITCH).toFixed(1) + '°');
+  setVal('t-yaw',   f32(OFF.YAW).toFixed(1) + '°');
+  setVal('t-gx',    f32(OFF.GYRO_X).toFixed(2));
+  setVal('t-gy',    f32(OFF.GYRO_Y).toFixed(2));
+  setVal('t-gz',    f32(OFF.GYRO_Z).toFixed(2));
+  setVal('t-ax',    f32(OFF.ACCEL_X).toFixed(2));
+  setVal('t-ay',    f32(OFF.ACCEL_Y).toFixed(2));
+  setVal('t-az',    f32(OFF.ACCEL_Z).toFixed(2));
+  setVal('t-cvx',   f32(OFF.CMD_VX).toFixed(2));
+  setVal('t-cvy',   f32(OFF.CMD_VY).toFixed(2));
+  setVal('t-com',   f32(OFF.CMD_OMEGA).toFixed(2));
+  setVal('t-wfl',   i16(OFF.WHEEL_FL).toString());
+  setVal('t-wfr',   i16(OFF.WHEEL_FR).toString());
+  setVal('t-wrl',   i16(OFF.WHEEL_RL).toString());
+  setVal('t-wrr',   i16(OFF.WHEEL_RR).toString());
+  setVal('t-gys',   f32(OFF.GIM_YAW_SPD).toFixed(0));
+  setVal('t-gps',   f32(OFF.GIM_PIT_SPD).toFixed(0));
+  setVal('t-gya',   f32(OFF.GIM_YAW_ANG).toFixed(1) + '°');
+  setVal('t-gpa',   f32(OFF.GIM_PIT_ANG).toFixed(1) + '°');
+
+  // FPS counter
+  fpsCount++;
+  let now = performance.now();
+  if (now - fpsTimer >= 1000) {
+    document.getElementById('stat-fps').textContent = fpsCount;
+    fpsCount = 0;
+    fpsTimer = now;
+  }
+  document.getElementById('stat-pkts').textContent = pktCount;
+  document.getElementById('stat-errs').textContent = errCount;
+}
+
+function setVal(id, text) {
+  let el = document.getElementById(id);
+  if (el) el.textContent = text;
+}
+
+// ── Command sending ─────────────────────────────────────────────────
+async function sendCmd(cmd) {
+  if (!writer) return;
+  try {
+    const data = new TextEncoder().encode(cmd + '\n');
+    await writer.write(data);
+  } catch (e) {
+    console.error('Write error:', e);
+  }
+}
+
+function sendStop() {
+  sendCmd('STOP');
+  // Clear key state
+  keysHeld.clear();
+  updateKeyUI();
+}
+
+// ── Keyboard handling ───────────────────────────────────────────────
+let cmdInterval = null;
+
+function startCmdInterval() {
+  if (cmdInterval) return;
+  cmdInterval = setInterval(sendMotionCmd, 50);
+}
+
+function sendMotionCmd() {
+  if (!writer || curMode !== 'IDLE') return;
+
+  let vx = 0, vy = 0, omega = 0;
+
+  for (let key of keysHeld) {
+    let info = KEY_MAP[key];
+    if (!info) continue;
+    vx    += info[1];
+    vy    += info[2];
+    omega += info[3];
+  }
+
+  // Clamp to [-1, 1] per axis
+  vx    = Math.max(-1, Math.min(1, vx));
+  vy    = Math.max(-1, Math.min(1, vy));
+  omega = Math.max(-1, Math.min(1, omega));
+
+  // Scale by speed setting
+  let cmdVx = (vx * chassisSpeed).toFixed(2);
+  let cmdVy = (vy * chassisSpeed).toFixed(2);
+  let cmdWz = (omega * rotSpeed).toFixed(2);
+
+  sendCmd(`M ${cmdVx} ${cmdVy} ${cmdWz}`);
+}
+
+document.addEventListener('keydown', (e) => {
+  // Ignore if typing in an input
+  if (e.target.tagName === 'INPUT') return;
+
+  let key = e.key.toLowerCase();
+  if (key === ' ') {
+    e.preventDefault();
+    sendStop();
+    return;
+  }
+
+  if (KEY_MAP[key]) {
+    e.preventDefault();
+    keysHeld.add(key);
+    updateKeyUI();
+    startCmdInterval();
+  }
+});
+
+document.addEventListener('keyup', (e) => {
+  let key = e.key.toLowerCase();
+  if (KEY_MAP[key]) {
+    e.preventDefault();
+    keysHeld.delete(key);
+    updateKeyUI();
+
+    if (keysHeld.size === 0) {
+      sendCmd('M 0 0 0');
+      if (cmdInterval) { clearInterval(cmdInterval); cmdInterval = null; }
+    }
+  }
+});
+
+function updateKeyUI() {
+  // Reset all key cells
+  for (let id of ['key-w','key-a','key-s','key-d','key-q','key-e']) {
+    let el = document.getElementById(id);
+    if (el) el.classList.remove('active');
+  }
+  // Highlight held keys
+  for (let key of keysHeld) {
+    let info = KEY_MAP[key];
+    if (!info) continue;
+    let el = document.getElementById(info[0]);
+    if (el) el.classList.add('active');
+  }
+}
+
+// ── Slider handlers ─────────────────────────────────────────────────
+function onSpeedChange() {
+  chassisSpeed = parseFloat(document.getElementById('slider-speed').value);
+  document.getElementById('val-speed').textContent = chassisSpeed.toFixed(2) + ' m/s';
+}
+
+function onGimbalChange() {
+  let yawRpm  = parseInt(document.getElementById('slider-gyaw').value);
+  let pitRpm  = parseInt(document.getElementById('slider-gpit').value);
+  document.getElementById('val-gyaw').textContent = yawRpm + ' RPM';
+  document.getElementById('val-gpit').textContent = pitRpm + ' RPM';
+  sendCmd(`GY ${yawRpm}`);
+  sendCmd(`GP ${pitRpm}`);
+}
+
+// ── Mode toggle ─────────────────────────────────────────────────────
+function setMode(mode) {
+  curMode = mode;
+  sendCmd(mode);
+  document.getElementById('mode-idle').classList.toggle('active', mode === 'IDLE');
+  document.getElementById('mode-hold').classList.toggle('active', mode === 'HOLD');
+
+  if (mode === 'HOLD') {
+    // Stop sending manual commands — HEADING_HOLD takes over
+    if (cmdInterval) { clearInterval(cmdInterval); cmdInterval = null; }
+    keysHeld.clear();
+    updateKeyUI();
+  }
+}
+
+// ── Global error handler for serial disconnect ──────────────────────
+if (navigator.serial) {
+  navigator.serial.addEventListener('disconnect', () => {
+    document.getElementById('status-dot').classList.remove('connected');
+    document.getElementById('status-text').textContent = 'Disconnected';
+    keepReading = false;
+    port = null;
+    writer = null;
+  });
+}
+</script>
+</body>
+</html>

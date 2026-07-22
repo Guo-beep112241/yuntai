@@ -26,6 +26,7 @@
 
 static uint8_t s_initialized;
 static ChassisControl_WheelSpeeds s_commanded;
+static float s_max_wheel_rpm = CHASSIS_MAX_WHEEL_RPM;
 
 /* ========================================================================
  * Public API
@@ -75,10 +76,10 @@ bool ChassisControl_SetMotion(float vx, float vy, float omega)
     for (i = 0; i < 4; i++) {
         float rpm_f = wheel_radps[i] * CHASSIS_RADPS_TO_RPM;
 
-        if (rpm_f > (float)CHASSIS_MAX_WHEEL_RPM) {
-            rpm_f = (float)CHASSIS_MAX_WHEEL_RPM;
-        } else if (rpm_f < -(float)CHASSIS_MAX_WHEEL_RPM) {
-            rpm_f = -(float)CHASSIS_MAX_WHEEL_RPM;
+        if (rpm_f > (float)s_max_wheel_rpm) {
+            rpm_f = (float)s_max_wheel_rpm;
+        } else if (rpm_f < -(float)s_max_wheel_rpm) {
+            rpm_f = -(float)s_max_wheel_rpm;
         }
 
         wheel_rpm[i] = (int16_t)(rpm_f + (rpm_f >= 0.0f ? 0.5f : -0.5f));
@@ -118,4 +119,19 @@ bool ChassisControl_GetCommandedSpeeds(ChassisControl_WheelSpeeds *speeds)
 bool ChassisControl_IsOnline(void)
 {
     return s_initialized;
+}
+
+bool ChassisControl_SetMaxWheelSpeed(float max_rpm)
+{
+    if (max_rpm <= 0.0f || max_rpm > CHASSIS_MAX_WHEEL_RPM) {
+        return false;
+    }
+
+    s_max_wheel_rpm = max_rpm;
+    return true;
+}
+
+float ChassisControl_GetMaxWheelSpeed(void)
+{
+    return s_max_wheel_rpm;
 }

@@ -41,6 +41,13 @@ bool ChassisControl_GetCommandedSpeeds(ChassisControl_WheelSpeeds *speeds);
 
 bool ChassisControl_IsOnline(void);
 
+/*
+ * Runtime-configurable max wheel speed.
+ * Clamped to [0, CHASSIS_MAX_WHEEL_RPM]. Used by SetMotion to limit outputs.
+ */
+bool ChassisControl_SetMaxWheelSpeed(float max_rpm);
+float ChassisControl_GetMaxWheelSpeed(void);
+
 #ifdef __cplusplus
 }
 #endif

@@ -62,7 +62,7 @@ void setup() {
   pinMode(LED_PIN, OUTPUT);
   digitalWrite(LED_PIN, HIGH);  /* LED off */
 
-  Serial.begin(921600);
+  Serial.begin(115200);
   delay(200);
   while (Serial.available()) Serial.read();
 

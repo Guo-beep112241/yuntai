@@ -13,6 +13,8 @@ extern DMA_HandleTypeDef hdma_usart1_rx;
 
 /* Module headers for command handling */
 #include "chassis_control.h"
+#include "gimbal_motor.h"
+#include "chassis_controller.h"
 
 /* ========================================================================
  * LED test pin — PE0 (free GPIO, currently unused/analog)
@@ -68,7 +70,7 @@ static void UartRc_Reply(const char *str)
 
 static void UartRc_ParseLine(char *line)
 {
-    float vx;
+    float vx, vy, omega, val;
     int   matched;
 
     /* ── PING ──────────────────────────────── */
@@ -84,11 +86,53 @@ static void UartRc_ParseLine(char *line)
         return;
     }
 
-    /* ── VX <mps> ──────────────────────────── */
+    /* ── M <vx> <vy> <omega> ───────────────── */
+    matched = sscanf(line, "M %f %f %f", &vx, &vy, &omega);
+    if (matched == 3) {
+        (void)ChassisControl_SetMotion(vx, vy, omega);
+        return;  /* silent ACK — telemetry shows effect */
+    }
+
+    /* ── VX <mps> (legacy) ──────────────────── */
     matched = sscanf(line, "VX %f", &vx);
     if (matched == 1) {
         (void)ChassisControl_SetMotion(vx, 0.0f, 0.0f);
-        return;  /* silent ACK — telemetry shows effect */
+        return;
+    }
+
+    /* ── GY <rpm> (gimbal yaw speed) ────────── */
+    matched = sscanf(line, "GY %f", &val);
+    if (matched == 1) {
+        (void)GimbalMotor_SetYawSpeed(val);
+        return;
+    }
+
+    /* ── GP <rpm> (gimbal pitch speed) ──────── */
+    matched = sscanf(line, "GP %f", &val);
+    if (matched == 1) {
+        (void)GimbalMotor_SetPitchSpeed(val);
+        return;
+    }
+
+    /* ── MS <rpm> (max wheel speed) ─────────── */
+    matched = sscanf(line, "MS %f", &val);
+    if (matched == 1) {
+        (void)ChassisControl_SetMaxWheelSpeed(val);
+        return;
+    }
+
+    /* ── IDLE mode ──────────────────────────── */
+    if (strcmp(line, "IDLE") == 0 || strcmp(line, "idle") == 0) {
+        ChassisController_SetMode(CHASSIS_CTRL_IDLE);
+        UartRc_Reply("OK IDLE\n");
+        return;
+    }
+
+    /* ── HOLD mode (heading hold) ───────────── */
+    if (strcmp(line, "HOLD") == 0 || strcmp(line, "hold") == 0) {
+        ChassisController_SetMode(CHASSIS_CTRL_HEADING_HOLD);
+        UartRc_Reply("OK HOLD\n");
+        return;
     }
 
     /* ── LED ON ─────────────────────────────── */
